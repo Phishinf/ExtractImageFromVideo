@@ -1,0 +1,6 @@
+{
+  "name": "Sharp Frame Extractor",
+  "description": "Zero-trust ephemeral video-to-JPEG extraction system that scores frames for brightness, contrast, and Laplacian sharpness with perceptual deduplication and instant purge.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

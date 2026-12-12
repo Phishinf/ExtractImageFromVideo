@@ -1,0 +1,107 @@
+services:
+  nginx:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.nginx
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    ports:
+      - "8080:8080"
+      - "8443:8443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /tmp
+    networks:
+      - public-net
+      - app-net
+    depends_on:
+      - backend
+
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    environment:
+      TMP_MEDIA_DIR: /var/app/tmp_media
+      NODE_ENV: production
+    secrets:
+      - db_password
+      - hmac_secret
+    tmpfs:
+      - /tmp:size=256M,mode=1777
+      - /var/app/tmp_media:size=10G,uid=10001,gid=10001,mode=0700
+    networks:
+      - app-net
+      - db-net
+    depends_on:
+      - db
+      - redis
+
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.worker
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    environment:
+      TMP_MEDIA_DIR: /var/app/tmp_media
+    secrets:
+      - db_password
+      - hmac_secret
+    tmpfs:
+      - /tmp:size=512M,mode=1777
+      - /var/app/tmp_media:size=10G,uid=10001,gid=10001,mode=0700
+    networks:
+      - app-net
+      - db-net
+    depends_on:
+      - db
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    # Start as the redis user (UID 999) directly so the Alpine entrypoint
+    # never calls setpriv — which would fail under cap_drop: ALL.
+    user: "999:999"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    cap_drop:
+      - ALL
+    networks:
+      - app-net
+
+  db:
+    image: postgres:16-alpine
+    secrets:
+      - db_password
+    environment:
+      POSTGRES_DB: sharp_frames
+      POSTGRES_USER: sharp_api
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks:
+      - db-net
+
+networks:
+  public-net:
+    driver: bridge
+  app-net:
+    driver: bridge
+    internal: true
+  db-net:
+    driver: bridge
+    internal: true
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
+  hmac_secret:
+    file: ./secrets/hmac_secret.txt

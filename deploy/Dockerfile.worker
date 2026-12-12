@@ -1,0 +1,38 @@
+# Worker container – CPU-heavy frame decoding (larger tmpfs, ffmpeg-focused).
+# Uses the same codebase as the API. When the architecture splits to Redis queue
+# + PostgreSQL, this will run a dedicated worker entry point.
+
+FROM oven/bun:1 AS builder
+
+WORKDIR /app
+
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+
+COPY server.ts tsconfig.json ./
+COPY server/ ./server/
+
+# ── Production ────────────────────────────────────────────────────────────────
+FROM node:22-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -g 10001 appgroup && useradd -u 10001 -g appgroup -m -s /bin/sh appuser
+
+WORKDIR /app
+
+COPY --from=builder /app/node_modules ./node_modules
+COPY server.ts tsconfig.json ./
+COPY server/ ./server/
+
+RUN mkdir -p .tmp_media/incoming && chmod 700 .tmp_media \
+    && chown -R appuser:appgroup /app
+
+USER appuser
+
+ENV NODE_ENV=production
+ENV NODE_OPTIONS=--experimental-sqlite
+
+CMD ["node_modules/.bin/tsx", "server.ts"]
