@@ -238,8 +238,15 @@ app.post('/api/v1/jobs', (req: Request, res: Response) => {
       let probe: Awaited<ReturnType<typeof probeVideo>>;
       try {
         probe = await probeVideo(incomingPath);
-      } catch {
+      } catch (probeErr) {
         await fs.promises.rm(incomingPath, { force: true }).catch(() => {});
+        if ((probeErr as NodeJS.ErrnoException)?.code === 'ENOENT') {
+          structuredLog('error', 'ffprobe_missing', {
+            hint: 'Install ffmpeg (e.g. `brew install ffmpeg`) so ffprobe is on PATH',
+          });
+          res.status(500).json({ error: 'FFPROBE_NOT_AVAILABLE' });
+          return;
+        }
         res.status(415).json({ error: 'CORRUPTED_OR_INVALID_STREAM' });
         return;
       }
