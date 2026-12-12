@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
 import {
@@ -19,6 +20,27 @@ import {
 } from './security.ts';
 
 const execFileAsync = promisify(execFile);
+const requireOptional = createRequire(import.meta.url);
+
+/**
+ * Resolve an ffmpeg/ffprobe binary: env override -> bundled npm package
+ * (ffmpeg-static / ffprobe-static, if installed) -> plain name on PATH.
+ */
+function resolveBinary(envVar: string, pkg: string, fallback: string): string {
+  const fromEnv = process.env[envVar];
+  if (fromEnv) return fromEnv;
+  try {
+    const mod = requireOptional(pkg) as string | { path?: string } | null;
+    const candidate = typeof mod === 'string' ? mod : mod?.path;
+    if (candidate && fs.existsSync(candidate)) return candidate;
+  } catch {
+    // package not installed; fall through to PATH lookup
+  }
+  return fallback;
+}
+
+export const FFMPEG_BIN = resolveBinary('FFMPEG_PATH', 'ffmpeg-static', 'ffmpeg');
+export const FFPROBE_BIN = resolveBinary('FFPROBE_PATH', 'ffprobe-static', 'ffprobe');
 
 export interface VideoProbeResult {
   duration: number;
@@ -56,7 +78,7 @@ const jobQueue: QueueItem[] = [];
 
 export async function probeVideo(filePath: string): Promise<VideoProbeResult> {
   const { stdout } = await execFileAsync(
-    'ffprobe',
+    FFPROBE_BIN,
     [
       '-v',
       'error',
@@ -126,7 +148,7 @@ export async function generateSampleTestVideo(outputPath: string): Promise<void>
   ].join(';');
 
   await execFileAsync(
-    'ffmpeg',
+    FFMPEG_BIN,
     [
       '-y',
       '-filter_complex',
@@ -320,7 +342,7 @@ async function processExtractionJob(
 
     const pattern = path.join(candidatesDir, 'cand_%05d.png');
     const { stderr } = await execFileAsync(
-      'ffmpeg',
+      FFMPEG_BIN,
       [
         '-y',
         '-i',

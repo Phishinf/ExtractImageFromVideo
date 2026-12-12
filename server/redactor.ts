@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import util from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI } from '@google/genai';
 import sharp, { type OverlayOptions } from 'sharp';
@@ -7,6 +8,17 @@ import { structuredLog } from './security.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// @tensorflow/tfjs-node 4.x calls util.isNullOrUndefined, which Node 23+
+// removed. Restore it before tfjs-node loads so face detection works on
+// current Node versions (it is a no-op on Node 22, where it still exists).
+const legacyUtil = util as typeof util & {
+  isNullOrUndefined?: (value: unknown) => value is null | undefined;
+};
+if (typeof legacyUtil.isNullOrUndefined !== 'function') {
+  legacyUtil.isNullOrUndefined = (value: unknown): value is null | undefined =>
+    value === null || value === undefined;
+}
 
 export type RedactMode = 'none' | 'blur' | 'fill';
 

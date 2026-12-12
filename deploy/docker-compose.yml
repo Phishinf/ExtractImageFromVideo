@@ -20,6 +20,9 @@ services:
       - backend
 
   backend:
+    # tfjs-node ships native bindings for x86-64 Linux only; on ARM64 hosts
+    # (e.g. Apple Silicon) face detection silently finds nothing without this.
+    platform: linux/amd64
     build:
       context: ..
       dockerfile: deploy/Dockerfile.api
@@ -44,6 +47,9 @@ services:
       - redis
 
   worker:
+    # tfjs-node ships native bindings for x86-64 Linux only; on ARM64 hosts
+    # (e.g. Apple Silicon) face detection silently finds nothing without this.
+    platform: linux/amd64
     build:
       context: ..
       dockerfile: deploy/Dockerfile.worker

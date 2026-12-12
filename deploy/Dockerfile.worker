@@ -2,12 +2,12 @@
 # Uses the same codebase as the API. When the architecture splits to Redis queue
 # + PostgreSQL, this will run a dedicated worker entry point.
 
-FROM oven/bun:1 AS builder
+FROM node:22-slim AS builder
 
 WORKDIR /app
 
-COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
+COPY package.json package-lock.json ./
+RUN npm ci
 
 COPY server.ts tsconfig.json ./
 COPY server/ ./server/
@@ -33,6 +33,9 @@ RUN mkdir -p .tmp_media/incoming && chmod 700 .tmp_media \
 USER appuser
 
 ENV NODE_ENV=production
+# Use the apt-installed ffmpeg rather than the ffmpeg-static npm binaries
+ENV FFMPEG_PATH=/usr/bin/ffmpeg
+ENV FFPROBE_PATH=/usr/bin/ffprobe
 ENV NODE_OPTIONS=--experimental-sqlite
 
 CMD ["node_modules/.bin/tsx", "server.ts"]

@@ -67,6 +67,8 @@ function mapErrorCodeToMessage(code: string | null | undefined): string {
       return 'Unsupported file format. Please upload a valid .mp4 or .mov video clip.';
     case 'CORRUPTED_OR_INVALID_STREAM':
       return 'Could not decode a valid video stream from this file.';
+    case 'FFPROBE_NOT_AVAILABLE':
+      return 'Server is missing ffmpeg/ffprobe. Install ffmpeg on the server and restart.';
     case 'VIDEO_DURATION_EXCEEDED':
       return 'Video exceeds the 300-second maximum duration limit.';
     case 'FILE_TOO_LARGE':
