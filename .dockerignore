@@ -1,0 +1,10 @@
+# Keep host-built artifacts and secrets out of the Docker build context.
+node_modules
+dist
+.git
+.tmp_media
+.env*
+!.env.example
+deploy/secrets
+*.log
+.DS_Store
